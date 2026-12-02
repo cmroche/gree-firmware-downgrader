@@ -47,14 +47,13 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(app.compatible_images(other["hid"], [image()]), [])
         self.assertEqual(app.compatible_images(other["hid"], [other_image]), [other_image])
 
-    def test_same_version_local_image_is_installable_but_vendor_is_not_reflashed(self):
-        devices = [device(hid=TARGET), device("112233445566", TARGET)]
-        with patch("builtins.input", side_effect=["2", "1"]), contextlib.redirect_stdout(io.StringIO()):
+    def test_matching_version_is_sent_only_when_selected(self):
+        devices = [device(hid=TARGET), device("112233445566", TARGET), device("123456789abc", TARGET)]
+        with patch("builtins.input", side_effect=["2", "1", ""]), contextlib.redirect_stdout(io.StringIO()):
             plans, results = app.select_firmware(devices, [image(target=TARGET), image(True)], "192.168.1.10")
-        self.assertEqual([r["outcome"] for r in results], ["already_target", "pending"])
-        self.assertEqual(len(plans), 1)
-        self.assertTrue(plans[0]["local_only"])
-        self.assertIsNone(plans[0]["target_hid"])
+        self.assertEqual([r["outcome"] for r in results], ["pending", "pending", "kept_current"])
+        self.assertEqual([(p["mac"], p["target_hid"], p["local_only"]) for p in plans],
+                         [(MAC, TARGET, False), ("112233445566", None, True)])
 
     def test_unknown_vendor_target_and_different_module_are_not_offered(self):
         self.assertEqual(app.compatible_images(OLD, [image(target=None)]), [])
@@ -132,18 +131,18 @@ class LanDispatchTests(unittest.IsolatedAsyncioTestCase):
 
 
 class VerificationTests(unittest.IsolatedAsyncioTestCase):
-    async def verify(self, downloaded_at, local=True):
+    async def verify(self, downloaded_at, local=True, current=OLD):
         clock = [20.0]
         async def sleep(delay):
             clock[0] += delay
-        selected = plan(local)
+        selected = {**plan(local), "current_hid": current}
         endpoint = SimpleNamespace(ip="192.0.2.2")
         server = SimpleNamespace(completed_downloads={("192.0.2.2", f"/firmware/{SHA}.bin"): downloaded_at})
         with (
             patch.object(app, "monotonic", side_effect=lambda: clock[0]),
             patch.object(app.asyncio, "sleep", side_effect=sleep),
             patch.object(app, "rediscover", AsyncMock(return_value=endpoint)),
-            patch.object(app, "observe", AsyncMock(return_value=OLD)),
+            patch.object(app, "observe", AsyncMock(return_value=current)),
         ):
             return await app.verify_install(selected, server, 10.0)
 
@@ -156,6 +155,12 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
     async def test_earlier_download_or_unchanged_vendor_hid_is_not_installation_proof(self):
         self.assertEqual((await self.verify(5.0))["outcome"], "install_unconfirmed")
         self.assertEqual((await self.verify(15.0, local=False))["outcome"], "install_unconfirmed")
+
+    async def test_vendor_reinstall_requires_a_new_download_and_never_verifies_by_hid(self):
+        stale = await self.verify(5.0, local=False, current=TARGET)
+        self.assertEqual(stale["outcome"], "install_unconfirmed")
+        fresh = await self.verify(15.0, local=False, current=TARGET)
+        self.assertEqual((fresh["outcome"], fresh["download_served"]), ("lan_available", True))
 
     async def test_canceling_later_device_choice_sends_nothing_to_earlier_device(self):
         args = SimpleNamespace(region=None, bind="192.168.1.10")

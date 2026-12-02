@@ -284,11 +284,8 @@ def _dispatch_plan(plan):
             raise Blocked("Local-only target HID must be unknown or match the physical module")
         if plan.get("source_url") is not None:
             raise Blocked("Local-only firmware must not claim an official source URL")
-    else:
-        if not valid_hid(target) or target.split("+", 1)[0] != code:
-            raise Blocked("Current and target firmware codes differ")
-        if target == current:
-            raise Blocked("Already reports the target HID; no installation sent")
+    elif not valid_hid(target) or target.split("+", 1)[0] != code:
+        raise Blocked("Current and target firmware codes differ")
     if not isinstance(plan["image"], str) or not Path(plan["image"]).is_absolute():
         raise Blocked("Dispatch plan requires an absolute firmware image path")
     if not isinstance(plan["sha256"], str) or not re.fullmatch(r"[0-9a-fA-F]{64}", plan["sha256"]):

@@ -194,7 +194,7 @@ def select_firmware(devices, images, bind):
         print("  0. Keep current firmware")
         for number, image in enumerate(options, 1):
             kind = "local-only" if image["local_only"] else "vendor"
-            current = " (already current)" if not image["local_only"] and image["target_hid"] == device["hid"] else ""
+            current = " (reported version matches; select to reinstall)" if image["target_hid"] == device["hid"] else ""
             print(f"  {number}. {image['version']} {kind}{current} — {Path(image['image']).name}")
             print(f"     SHA-256: {image['sha256']}")
             print(f"     URL: http://{bind}/firmware/{image['sha256']}.bin")
@@ -207,9 +207,6 @@ def select_firmware(devices, images, bind):
             continue
         image = options[int(answer) - 1]
         row["image"] = Path(image["image"]).name
-        if not image["local_only"] and image["target_hid"] == device["hid"]:
-            row["outcome"] = "already_target"
-            continue
         plan = {"mac": mac, "current_hid": device["hid"], "target_hid": image["target_hid"], "image": image["image"], "sha256": image["sha256"], "size": image["size"], "local_only": image["local_only"], "url": f"http://{bind}/firmware/{image['sha256']}.bin", "route": device["route"], "ip": device.get("ip")}
         plans.append(plan)
         row["outcome"] = "pending"
@@ -241,6 +238,7 @@ async def verify_install(plan, server, started):
     last = {"outcome": "install_unconfirmed", "after_hid": None}
     ip = plan.get("ip")
     route = f"/firmware/{plan['sha256']}.bin"
+    requires_download = plan["local_only"] or plan["current_hid"] == plan["target_hid"]
     while monotonic() < deadline:
         try:
             remaining = deadline - monotonic()
@@ -255,12 +253,12 @@ async def verify_install(plan, server, started):
             if not plan["local_only"] and hid not in (plan["current_hid"], plan["target_hid"]):
                 return {**last, "outcome": "install_mismatch"}
             downloaded = server.completed_downloads.get((ip, route), -1) >= started
-            matches = downloaded if plan["local_only"] else hid == plan["target_hid"]
+            matches = downloaded if requires_download else hid == plan["target_hid"]
             if matches:
                 if first_match is None:
                     first_match = monotonic()
                 elif monotonic() - first_match >= 5:
-                    outcome = "lan_available" if plan["local_only"] else "verified_reported_hid"
+                    outcome = "lan_available" if requires_download else "verified_reported_hid"
                     return {**last, "outcome": outcome, "download_served": downloaded}
             else:
                 first_match = None
@@ -278,7 +276,7 @@ def report(results):
     for row in results:
         print(f"  {row['mac']!r} {row.get('name', '')!r}: {row['outcome']} {row.get('image', '')}")
     if any(row["outcome"] == "lan_available" for row in results):
-        print("  LAN returned after serving the local image; unchanged HID does not prove installed flash bytes.")
+        print("  LAN responded after the firmware download; this does not verify the installed flash bytes.")
 
 
 async def run(args):
@@ -343,7 +341,7 @@ async def run(args):
             print("Firmware hosting remains available for the unresolved transfer. Ctrl-C stops hosting; do not resend an OTA blindly.")
             await asyncio.Event().wait()
         print("Stopping the temporary firmware host.")
-        return 0 if all(row["outcome"] in ("kept_current", "already_target", "verified_reported_hid", "lan_available") for row in results) else 3
+        return 0 if all(row["outcome"] in ("kept_current", "verified_reported_hid", "lan_available") for row in results) else 3
 
 
 def main(argv=None):

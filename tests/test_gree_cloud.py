@@ -182,14 +182,12 @@ class PlanTests(unittest.TestCase):
         with self.assertRaises(cloud.Blocked):
             cloud._dispatch_plan({**plan, "url": URL})
 
-    def test_vendor_selection_rejects_cross_code_and_same_hid(self):
+    def test_vendor_selection_rejects_cross_code(self):
         plan = {
             "mac": MAC, "current_hid": OLD_HID, "target_hid": TARGET_HID,
             "image": "/private/vendor.bin", "sha256": "a" * 64, "url": LOCAL_URL,
             "local_only": False,
         }
-        with self.assertRaises(cloud.Blocked):
-            cloud._dispatch_plan({**plan, "target_hid": OLD_HID})
         with self.assertRaises(cloud.Blocked):
             cloud._dispatch_plan({**plan, "target_hid": "362001067541+U-WB05WR11V2.04.bin"})
 
@@ -271,13 +269,14 @@ class CloudDispatchTests(unittest.IsolatedAsyncioTestCase):
                 module.upgrade.assert_not_called()
                 self.assertEqual(list(Path(directory).iterdir()), [])
 
-    async def test_local_only_same_hid_dispatches_after_selection(self):
-        with tempfile.TemporaryDirectory() as directory:
-            module = self.module()
-            plan = self.plan(target_hid=LOCAL_CURRENT_HID)
-            result = await self.attempt(directory, module, plan)
-        self.assertEqual(result["outcome"], "install_requested")
-        module.upgrade.assert_awaited_once_with(LOCAL_URL)
+    async def test_explicit_same_hid_selection_dispatches_once_for_each_image_kind(self):
+        for local in (False, True):
+            with self.subTest(local=local), tempfile.TemporaryDirectory() as directory:
+                module = self.module()
+                plan = self.plan(target_hid=LOCAL_CURRENT_HID, local_only=local)
+                result = await self.attempt(directory, module, plan)
+                self.assertEqual(result["outcome"], "install_requested")
+                module.upgrade.assert_awaited_once_with(LOCAL_URL)
 
     async def test_durable_ledger_is_fsynced_before_one_send_and_prevents_replay(self):
         with tempfile.TemporaryDirectory() as directory:
