@@ -107,7 +107,15 @@ Have an independent reviewer inspect native bytes, emulator hooks and expected r
 
 Connect an actual Gree client over real loopback UDP to the native firmware emulator. Adapt only OS/socket boundaries: pass actual datagrams and peer endpoints into native parsing, crypto, dispatch and reply code, and return its actual wire bytes. Do not substitute a Python protocol implementation. Cover discovery, binding, default polling, commands and cached-state readback; independently decrypt/authenticate replies where applicable, suppress credential/key logging and close transports/tasks deterministically.
 
-Always exercise candidate-side encrypted LAN upgrade and revert dispatch using test-only URLs and modeled task/flash boundaries; require the real URL scheduler to register the updater, not merely acknowledge the request. Where supported, execute the native updater and compare programmed bytes and slot state for candidate and original images; distinguish dispatch, modeled installation and reboot continuity. Direct stock-updater entry does not prove this candidate consumer path. Restrict runtime networking to loopback, never discover or command physical equipment, and record the client version/source, checks and every synthetic state or modeled boundary. Do not infer hardware, radio, UART completion or boot acceptance from client interoperability.
+**Verify local update and stock revert from the running candidate.** Start each case from fresh emulator state. Bind normally and submit the encrypted LAN `upgrade` request through the client, not by calling the updater directly. Use test-only URLs and loopback networking; never discover or command physical equipment.
+
+| Case | Evidence required |
+|---|---|
+| Update to an approved local image; revert to the exact compatible stock image | For each target, trace the request to the native scheduler and execute the queued updater. Compare the programmed payload byte-for-byte with the pinned input; check slot activation and reset request. An acknowledgement or completed HTTP transfer alone is not a pass. |
+| Request without update authorization | Use an otherwise valid request; show that no download starts and no slot changes. Record what authorizes updates on this build. A successful bind alone does not prove owner authorization. |
+| Corrupt or truncated transfer | Show that the previous slot remains valid in the flash model and that the rejected slot is not activated. |
+
+Record the candidate and target hashes, client version/source, and synthetic state and modeled boundaries. If execution stops at dispatch or before activation, report that boundary rather than claiming a successful update or revert. A modeled reset request is not proof of a physical reboot or recovery.
 
 Report reproducible commands/results and every modeled ROM/SDK, crypto, flash, network and device-state boundary. Missing full boot, radio, persistent provisioning, UART acknowledgement, bootloader/eFuse policy or recovery evidence remains an explicit limitation, not a passing test. If execution tools are unavailable, label the candidate statically reviewed only.
 
