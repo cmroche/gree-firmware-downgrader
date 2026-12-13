@@ -1,18 +1,6 @@
 {
   "images": [
     {
-      "firmware_code": "362001066300",
-      "module": "4MWB05DF13",
-      "version": "3.05",
-      "image": "362001066300-v3.05.bin",
-      "size": 1228832,
-      "sha256": "841d662cd86bb6f39b5ac10990a6333ecaf9c96afbd6747f0159d2ae2ea07ae9",
-      "target_hid": "362001066300+U-4MWB05DF13V3.05.bin",
-      "source_url": "http://test.grih.gree.com/wifiModule/image/19087/1228832",
-      "provenance_url": "https://raw.githubusercontent.com/maxim-smirnov/gree-wifimodule-firmware/main/downloaded_362001060000_362001069999/362001066300_v3.05_test.grih.gree.com.md",
-      "notes": "Unmodified archived original; source_url is the original Gree image URL preserved in the archived metadata. Target HID is established by native constructor/emitter evidence for this SHA-256."
-    },
-    {
       "firmware_code": "362001067540",
       "module": "WB05WR13",
       "version": "2.06",

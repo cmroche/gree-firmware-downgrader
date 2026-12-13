@@ -83,7 +83,7 @@ Exercise fragmented headers/body, short initial reads and retry cleanup. Disting
 
 ## 2. Exercise native LAN and lifecycle behavior
 
-Run bounded native execution/emulation from the patched entry through the retained parser, crypto, handlers and reply path. Independently decode replies. Cover scan → bind → keyed status → command → changed cached status, exact HID/MAC and distinct peers; cache changes are not physical HVAC proof.
+Use an accurate emulator for the target CPU and instruction set when available (for example, Unicorn for ARM Thumb). Run the firmware from the patched entry through the retained parser, crypto, handlers and reply path. Bound execution and identify which hardware and scheduler behavior you model. Independently decode replies. Cover scan → bind → keyed status → command → changed cached status, exact HID/MAC and distinct peers; cache changes are not physical HVAC proof.
 
 **Bind without forcing the cipher mode.** Pin the candidate SHA-256. Send a client-format ECB (V1) bind and a GCM (V2) bind through the native UDP receive path, each on a fresh emulator. Use a synthetic saved device key and the normal on-wire bootstrap-key selector (`i=1`). Do not seed a cipher-mode byte, force a selector return, or start after the firmware's initialization. If the target uses a mode byte, record its initial value and observe the native write and parser read. If it uses a fixed cipher path, trace that path instead; `i` selects a key, not a cipher.
 
@@ -94,6 +94,8 @@ Run the same frozen native regression vectors against stock and candidate withou
 Include malformed/truncated/oversized input, bad authentication/selector, plaintext provisioning rejection, allocation/socket failures and recovery without command replay. Use inputs that distinguish the intended safeguard from unrelated parser rejection, and execute successful subsequent requests to prove recovery. Check allocator pairing, downstream metadata copies/aliasing, stack bounds, scheduler yield and cloud-worker removal.
 
 Derive lifecycle fixtures from startup/reset paths, comparing fresh/unconfirmed and previously cloud-confirmed state. Exercise credential save/load and reconnect where possible; use a native confirmation control to isolate persistence dependencies. Direct parser execution or pre-seeded flags do not establish provisioning-service reachability or offline setup; record missing dependencies.
+
+Check whether disabling cloud services leaves a reboot condition active. Trace cloud confirmation, heartbeat timeouts, retry counters and watchdog feeds to reset calls. Compare stock and patched firmware with Wi-Fi up but cloud unreachable, then with Wi-Fi lost and restored. Include provisioning events such as Bluetooth disconnect. Run past the relevant timeout or retry threshold and verify that intentional resets still work. Distinguish an observed reset request from a predicted watchdog expiry or an emulation stop.
 
 Obtain separate independent reviews of patch/ABI safety and validation claims, including modeled callback identities, synthetic initialization and whether hooks skip the behavior claimed. Resolve findings against native bytes or execution before finalizing results; static review is not independent test reproduction.
 
